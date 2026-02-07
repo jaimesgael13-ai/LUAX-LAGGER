@@ -1,0 +1,248 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local player = Players.LocalPlayer
+
+local isLagging = false
+local speedActive = false
+local packetMultiplier = 29
+local walkSpeedVal = 56
+local jumpPowerVal = 75
+
+local uuid = "d80e2217-36b8-4bdc-9a46-2281c6f70b28"
+local target
+for _, v in pairs(game:GetDescendants()) do
+    if v:IsA("RemoteEvent") and v.Name ~= "friendmain" and v.Name ~= "ping" then
+        target = v
+        break
+    end
+end
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "LUAX_HUB"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local main = Instance.new("Frame")
+main.Size = UDim2.new(0, 280, 0, 340)
+main.Position = UDim2.new(0.5, -140, 0.4, -170)
+main.BackgroundColor3 = Color3.fromRGB(255,255,255)
+main.BorderSizePixel = 0
+main.Active = true
+main.Draggable = true
+main.Parent = gui
+Instance.new("UICorner", main).CornerRadius = UDim.new(0,12)
+
+-- Red gradient
+local bgGrad = Instance.new("UIGradient", main)
+bgGrad.Color = ColorSequence.new{
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(30,0,0)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(150,0,0)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(30,0,0))
+}
+bgGrad.Rotation = 45
+
+local stroke = Instance.new("UIStroke", main)
+stroke.Color = Color3.fromRGB(255,0,0)
+stroke.Thickness = 2.5
+
+-- Header
+local header = Instance.new("Frame", main)
+header.Size = UDim2.new(1,0,0,55)
+header.BackgroundTransparency = 1
+
+local title = Instance.new("TextLabel", header)
+title.Position = UDim2.new(0,15,0,0)
+title.Size = UDim2.new(0.6,0,1,0)
+title.Text = "LUAX <font color='#FF0000'>HUB</font>"
+title.RichText = true
+title.TextColor3 = Color3.new(1,1,1)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 20
+title.BackgroundTransparency = 1
+title.TextXAlignment = Enum.TextXAlignment.Left
+
+-- FPS
+local fpsLabel = Instance.new("TextLabel", header)
+fpsLabel.Position = UDim2.new(0.6,0,0.5,-10)
+fpsLabel.Size = UDim2.new(0,80,0,20)
+fpsLabel.Text = "FPS: 0"
+fpsLabel.Font = Enum.Font.Code
+fpsLabel.TextSize = 13
+fpsLabel.TextColor3 = Color3.fromRGB(255,80,80)
+fpsLabel.BackgroundTransparency = 1
+
+local frames, last = 0, tick()
+RunService.RenderStepped:Connect(function()
+    frames += 1
+    if tick() - last >= 1 then
+        fpsLabel.Text = "FPS: "..frames
+        frames = 0
+        last = tick()
+    end
+end)
+
+-- Fold button
+local foldBtn = Instance.new("TextButton", header)
+foldBtn.Size = UDim2.new(0,28,0,28)
+foldBtn.Position = UDim2.new(1,-38,0,14)
+foldBtn.Text = "−"
+foldBtn.Font = Enum.Font.GothamBold
+foldBtn.TextSize = 18
+foldBtn.TextColor3 = Color3.new(1,1,1)
+foldBtn.BackgroundColor3 = Color3.fromRGB(0,0,0)
+foldBtn.BackgroundTransparency = 0.4
+Instance.new("UICorner", foldBtn)
+
+-- Content
+local content = Instance.new("Frame", main)
+content.Position = UDim2.new(0,0,0,60)
+content.Size = UDim2.new(1,0,1,-60)
+content.BackgroundTransparency = 1
+
+local folded = false
+foldBtn.MouseButton1Click:Connect(function()
+    folded = not folded
+    content.Visible = not folded
+    TweenService:Create(main, TweenInfo.new(0.3), {
+        Size = folded and UDim2.new(0,280,0,55) or UDim2.new(0,280,0,340)
+    }):Play()
+    foldBtn.Text = folded and "+" or "−"
+end)
+
+-- MODULE CREATOR (FIXED SLIDER)
+local function createModule(name, y, toggleFunc, min, max, default, sliderFunc)
+    local card = Instance.new("Frame", content)
+    card.Position = UDim2.new(0.05,0,0,y)
+    card.Size = UDim2.new(0.9,0,0,95)
+    card.BackgroundColor3 = Color3.fromRGB(0,0,0)
+    card.BackgroundTransparency = 0.85
+    Instance.new("UICorner", card)
+
+    local stroke = Instance.new("UIStroke", card)
+    stroke.Color = Color3.fromRGB(255,0,0)
+    stroke.Transparency = 0.6
+
+    local label = Instance.new("TextLabel", card)
+    label.Position = UDim2.new(0.05,0,0,5)
+    label.Size = UDim2.new(0.6,0,0,30)
+    label.Text = name:upper()
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 12
+    label.TextColor3 = Color3.new(1,1,1)
+    label.BackgroundTransparency = 1
+
+    local toggle = Instance.new("TextButton", card)
+    toggle.Position = UDim2.new(1,-75,0,10)
+    toggle.Size = UDim2.new(0,65,0,26)
+    toggle.Text = "READY"
+    toggle.Font = Enum.Font.GothamBold
+    toggle.TextSize = 10
+    toggle.TextColor3 = Color3.fromRGB(255,80,80)
+    toggle.BackgroundColor3 = Color3.fromRGB(20,20,20)
+    Instance.new("UICorner", toggle)
+
+    toggle.MouseButton1Click:Connect(function()
+        local on = toggleFunc()
+        toggle.Text = on and "ON" or "READY"
+        toggle.BackgroundColor3 = on and Color3.fromRGB(255,0,0) or Color3.fromRGB(20,20,20)
+        toggle.TextColor3 = on and Color3.new(1,1,1) or Color3.fromRGB(255,80,80)
+    end)
+
+    local txt = Instance.new("TextLabel", card)
+    txt.Position = UDim2.new(0.05,0,0,45)
+    txt.Size = UDim2.new(0.9,0,0,20)
+    txt.Text = "INTENSITY: "..default
+    txt.TextColor3 = Color3.fromRGB(180,180,180)
+    txt.Font = Enum.Font.GothamMedium
+    txt.TextSize = 11
+    txt.BackgroundTransparency = 1
+
+    local bar = Instance.new("Frame", card)
+    bar.Position = UDim2.new(0.05,0,0,75)
+    bar.Size = UDim2.new(0.9,0,0,6)
+    bar.BackgroundColor3 = Color3.fromRGB(40,40,40)
+    Instance.new("UICorner", bar)
+
+    local fill = Instance.new("Frame", bar)
+    fill.BackgroundColor3 = Color3.fromRGB(255,0,0)
+    fill.Size = UDim2.new((default-min)/(max-min),0,1,0)
+    Instance.new("UICorner", fill)
+
+    local knob = Instance.new("TextButton", bar)
+    knob.Size = UDim2.new(0,14,0,14)
+    knob.Position = UDim2.new((default-min)/(max-min),-7,0.5,-7)
+    knob.BackgroundColor3 = Color3.new(1,1,1)
+    knob.Text = ""
+    Instance.new("UICorner", knob).CornerRadius = UDim.new(1,0)
+
+    local dragging = false
+    local function update(x)
+        local pos = math.clamp((x - bar.AbsolutePosition.X)/bar.AbsoluteSize.X,0,1)
+        fill.Size = UDim2.new(pos,0,1,0)
+        knob.Position = UDim2.new(pos,-7,0.5,-7)
+        local val = math.floor(min + pos*(max-min))
+        txt.Text = "INTENSITY: "..val
+        sliderFunc(val)
+    end
+
+    knob.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+        end
+    end)
+
+    UserInputService.InputEnded:Connect(function()
+        dragging = false
+    end)
+
+    UserInputService.InputChanged:Connect(function(i)
+        if dragging then
+            update(i.Position.X)
+        end
+    end)
+end
+
+-- OPTIONS
+createModule("Network Lag", 10,
+    function() isLagging = not isLagging return isLagging end,
+    1, 200, 29,
+    function(v) packetMultiplier = v end
+)
+
+createModule("Speed Booster", 115,
+    function() speedActive = not speedActive return speedActive end,
+    1, 300, 56,
+    function(v) walkSpeedVal = v end
+)
+
+-- Runtime
+RunService.Heartbeat:Connect(function()
+    local char = player.Character
+    local hum = char and char:FindFirstChildOfClass("Humanoid")
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+
+    if hum and root and speedActive and hum.MoveDirection.Magnitude > 0 then
+        root.Velocity = Vector3.new(
+            hum.MoveDirection.X * walkSpeedVal,
+            root.Velocity.Y,
+            hum.MoveDirection.Z * walkSpeedVal
+        )
+    end
+
+    if isLagging and target then
+        for _ = 1, packetMultiplier do
+            target:FireServer(uuid, string.rep("z", 5000))
+        end
+    end
+end)
+
+UserInputService.InputBegan:Connect(function(i,g)
+    if g then return end
+    if i.KeyCode == Enum.KeyCode.Insert then
+        main.Visible = not main.Visible
+    end
+end)
